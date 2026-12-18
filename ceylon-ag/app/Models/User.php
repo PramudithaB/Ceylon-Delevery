@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
+
+    public const ROLE_ADMIN = 'admin';
+
+    public const ROLE_DELIVERY_MAN = 'delivery_man';
+
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_APPROVED = 'approved';
+
+    public const STATUS_REJECTED = 'rejected';
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'email',
+        'phone',
+        'address',
+        'password',
+        'status',
+        'is_active',
+    ];
+
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'is_active' => 'boolean',
+            'approved_at' => 'datetime',
+        ];
+    }
+
+    public function scopeDeliveryMen(Builder $query): Builder
+    {
+        return $query->where('role', self::ROLE_DELIVERY_MAN);
+    }
+
+    /** Approved and active accounts: the only ones that may be given parcels. */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_APPROVED)->where('is_active', true);
+    }
+
+    public function assignedParcels(): HasMany
+    {
+        return $this->hasMany(Parcel::class, 'assigned_to');
+    }
+
+    public function deliveryAssignments(): HasMany
+    {
+        return $this->hasMany(DeliveryAssignment::class, 'delivery_man_id');
+    }
+
+    public function deliveryAttempts(): HasMany
+    {
+        return $this->hasMany(DeliveryAttempt::class, 'delivery_man_id');
+    }
+
+    public function collectedPayments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'collected_by');
+    }
+
+    public function settlements(): HasMany
+    {
+        return $this->hasMany(DeliveryManSettlement::class, 'delivery_man_id');
+    }
+
+    /** Order parcels this rider is responsible for now (any status). */
+    public function riderParcels(): HasMany
+    {
+        return $this->hasMany(StockUnit::class, 'rider_id');
+    }
+
+    public function riderAssignments(): HasMany
+    {
+        return $this->hasMany(RiderAssignment::class, 'rider_id');
+    }
+
+    public function codCollections(): HasMany
+    {
+        return $this->hasMany(CodCollection::class, 'rider_id');
+    }
+
+    public function riderSettlements(): HasMany
+    {
+        return $this->hasMany(RiderSettlement::class, 'rider_id');
+    }
+
+    public function riderAdjustments(): HasMany
+    {
+        return $this->hasMany(RiderAdjustment::class, 'rider_id');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'approved_by');
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isDeliveryMan(): bool
+    {
+        return $this->role === self::ROLE_DELIVERY_MAN;
+    }
+
+    public function hasValidRole(): bool
+    {
+        return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_DELIVERY_MAN], true);
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->status === self::STATUS_APPROVED && (bool) $this->is_active;
+    }
+}
