@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\AuthenticateApiClient;
+use App\Http\Middleware\CloudflareClientIp;
 use App\Http\Middleware\DeliveryManOnly;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\ForceJsonResponse;
@@ -9,6 +10,7 @@ use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,6 +20,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // In production the app is reached only through Traefik (Dokploy), on the private Docker
+        // network: trust the calling proxy for the visitor's address and for HTTPS, so secure
+        // cookies, https:// links and redirects work without loops. The port is never published.
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
+        );
+        // Behind Cloudflare: the visitor's real address (CLOUDFLARE_PROXY=true).
+        $middleware->append(CloudflareClientIp::class);
+
         $middleware->alias([
             'admin' => AdminOnly::class,
             'delivery_man' => DeliveryManOnly::class,

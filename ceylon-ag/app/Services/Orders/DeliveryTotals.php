@@ -6,7 +6,7 @@ use App\Enums\StockUnitStatus;
 use App\Models\StockUnit;
 use App\Support\LocalTime;
 use App\Support\Money;
-use Illuminate\Support\Facades\DB;
+use Carbon\CarbonInterface;
 
 /**
  * Dashboard figures for order parcels, read from the database on every request (never stored).
@@ -15,31 +15,49 @@ use Illuminate\Support\Facades\DB;
  * status at a time and can be marked Delivered only once, so each counts once; Shipping,
  * Returned and Rescheduled parcels, parcels without a confirmed label print and deleted
  * records are not included.
+ *
+ * With a date range [$from, $to) (UTC instants of Sri Lanka days), each figure uses the date of
+ * its own event: Delivered by delivered_at, Returned by returned_at, Rescheduled by
+ * rescheduled_at, Shipping by shipped_at (sent out in the range and still out). The parcel must
+ * still be in that status, so a parcel is counted in one place only. Without a range: all time.
  */
 class DeliveryTotals
 {
-    /** @return array{delivered: int, delivered_cod: string, today: int, today_cod: string, returned: int, rescheduled: int, shipping: int} */
-    public function get(): array
+    private const EVENT_COLUMN = [
+        'delivered' => 'delivered_at',
+        'returned' => 'returned_at',
+        'rescheduled' => 'rescheduled_at',
+        'shipping' => 'shipped_at',
+    ];
+
+    /** @return array{delivered: int, delivered_cod: string, today: int, today_cod: string, returned: int, rescheduled: int, shipping: int, shipping_now: int} */
+    public function get(?CarbonInterface $from = null, ?CarbonInterface $to = null): array
     {
-        $byStatus = $this->parcels()
-            ->whereIn('status', [StockUnitStatus::Delivered->value, StockUnitStatus::Returned->value, StockUnitStatus::Rescheduled->value, StockUnitStatus::Shipping->value])
-            ->groupBy('status')
-            ->select('status', DB::raw('COUNT(*) as parcels'), DB::raw('COALESCE(SUM(cod_amount), 0) as cod'))
-            ->toBase()->get()->keyBy('status');
+        $out = [];
+        foreach (self::EVENT_COLUMN as $status => $column) {
+            $row = $this->parcels()->where('status', $status)
+                ->when($from, fn ($q) => $q->where($column, '>=', $from))
+                ->when($to, fn ($q) => $q->where($column, '<', $to))
+                ->selectRaw('COUNT(*) as parcels, COALESCE(SUM(cod_amount), 0) as cod')->toBase()->first();
+            $out[$status] = (int) ($row->parcels ?? 0);
+            if ($status === 'delivered') {
+                $out['delivered_cod'] = $this->decimal($row->cod ?? '0');
+            }
+        }
 
         $today = $this->parcels()->where('status', StockUnitStatus::Delivered->value)->where('delivered_at', '>=', LocalTime::today())
             ->selectRaw('COUNT(*) as parcels, COALESCE(SUM(cod_amount), 0) as cod')->toBase()->first();
 
-        $count = fn (StockUnitStatus $s) => (int) ($byStatus[$s->value]->parcels ?? 0);
-
         return [
-            'delivered' => $count(StockUnitStatus::Delivered),
-            'delivered_cod' => $this->decimal($byStatus[StockUnitStatus::Delivered->value]->cod ?? '0'),
+            'delivered' => $out['delivered'],
+            'delivered_cod' => $out['delivered_cod'],
             'today' => (int) ($today->parcels ?? 0),
             'today_cod' => $this->decimal($today->cod ?? '0'),
-            'returned' => $count(StockUnitStatus::Returned),
-            'rescheduled' => $count(StockUnitStatus::Rescheduled),
-            'shipping' => $count(StockUnitStatus::Shipping),
+            'returned' => $out['returned'],
+            'rescheduled' => $out['rescheduled'],
+            'shipping' => $out['shipping'],
+            // Out with riders right now, whenever they were sent.
+            'shipping_now' => $from || $to ? $this->parcels()->where('status', StockUnitStatus::Shipping->value)->count() : $out['shipping'],
         ];
     }
 

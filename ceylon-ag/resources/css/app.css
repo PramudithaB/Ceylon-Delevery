@@ -311,3 +311,23 @@ html, body { min-height: 100%; }
     .rider-top .btn-outline-light { --bs-btn-color: var(--ink-700); --bs-btn-border-color: var(--ink-300); --bs-btn-hover-color: var(--ink-900); --bs-btn-hover-bg: var(--ink-50); --bs-btn-hover-border-color: var(--ink-300); --bs-btn-active-color: var(--ink-900); --bs-btn-active-bg: var(--ink-100); }
     .rider-top a.text-white { color: var(--ink-700) !important; }
 }
+
+/* Dashboard date filter */
+.dash-dates .filter-bar-dates { border-bottom: 0; }
+.dash-dates .collapse.show .filter-bar-body, .dash-dates .collapsing .filter-bar-body { border-top: 1px solid var(--ink-100); }
+.dash-dates .segmented button { cursor: pointer; }
+.dash-range { display: inline-flex; align-items: center; gap: .5rem; margin-left: auto; padding: .3rem .7rem; border-radius: var(--radius); background: var(--brand-50); color: var(--brand-700); font-size: .8125rem; line-height: 1.3; }
+.dash-range .bi { font-size: 1rem; }
+.dash-range-dates { margin-left: .4rem; color: var(--ink-600); font-weight: 500; }
+.dash-dates input[type="date"] { min-width: 10rem; }
+.dash-dates .filter-field { min-width: 0; }
+.stat-hint { font-size: .72rem; color: var(--ink-500); margin-top: .15rem; white-space: normal; }
+@media (max-width: 767.98px) {
+    .dash-range { margin-left: 0; width: 100%; }
+    .dash-reset { width: 100%; }
+    .dash-dates .filter-field { flex: 1 1 0; }
+    .dash-dates input[type="date"] { min-width: 0; width: 100%; }
+    .dash-range { flex-wrap: wrap; }
+    .dash-dates .filter-actions { width: 100%; }
+    .dash-dates .filter-actions .btn { flex: 1; }
+}

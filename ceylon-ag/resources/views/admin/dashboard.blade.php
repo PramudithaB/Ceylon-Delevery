@@ -1,44 +1,48 @@
-@php use App\Support\Money; $k = $m['kpis']; $empty = fn (array $xs) => collect($xs)->every(fn ($x) => (float) $x == 0); @endphp
+@php
+    use App\Support\Money;
+    $k = $m['kpis'];
+    $empty = fn (array $xs) => collect($xs)->every(fn ($x) => (float) $x == 0);
+    // The selected days, as Y-m-d, for links to list pages filtered the same way.
+    $days = ['from' => $period->firstDay()->toDateString(), 'to' => $period->lastDay()->toDateString()];
+    $rangeText = $days['from'] === $days['to'] ? $period->firstDay()->format('D, d M Y') : $period->firstDay()->format('d M Y').' – '.$period->lastDay()->format('d M Y');
+@endphp
 <x-admin-layout title="Dashboard" :subtitle="\App\Support\LocalTime::now()->format('l, d F Y')">
     <x-slot:actions>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Period">
-            @foreach($ranges as $days => $label)
-                <a href="{{ route('admin.dashboard', ['days' => $days]) }}" @class(['btn', 'btn-ceylon' => $m['days'] === $days, 'btn-light border' => $m['days'] !== $days]) @if($m['days'] === $days) aria-current="true" @endif title="{{ $label }}">{{ $days }}d</a>
-            @endforeach
-        </div>
         <a href="{{ route('admin.parcels.create') }}" class="btn btn-ceylon btn-sm"><i class="bi bi-plus-lg me-1"></i>New Parcel</a>
     </x-slot:actions>
 
     {{-- Hex-escaped so text such as a product name can never close or open a tag here. --}}
     <script type="application/json" id="dashboard-data">{!! json_encode(['trend' => $m['trend'], 'statusMix' => $m['statusMix']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) !!}</script>
 
-    {{-- Order parcels after Shipping: delivered totals come straight from the database --}}
+    @include('admin.partials.dashboard-dates')
+
+    {{-- Order parcels after Shipping: totals come straight from the database, for the selected days --}}
     <div class="d-flex align-items-center justify-content-between mb-2">
         <h2 class="h6 mb-0 text-secondary text-uppercase small fw-semibold"><i class="bi bi-truck me-1"></i>Order deliveries</h2>
-        <span class="small text-secondary">All time · today since 00:00</span>
+        <span class="small text-secondary">{{ $rangeText }}</span>
     </div>
     <div class="row g-3 mb-3" id="order-deliveries">
         <div class="col-12 col-md-6">
-            <a href="{{ route('admin.delivered.index') }}" class="card delivery-total h-100 text-decoration-none">
+            <a href="{{ route('admin.delivered.index', $days) }}" class="card delivery-total h-100 text-decoration-none">
                 <div class="card-body">
                     <div class="d-flex align-items-center gap-2 mb-2"><span class="stat-icon tone-success"><i class="bi bi-check2-circle"></i></span><span class="text-secondary small">Total Successfully Delivered Parcels</span></div>
                     <div class="fs-3 fw-bold text-body" data-total="delivered">{{ number_format($orders['delivered']) }}</div>
-                    <div class="small text-secondary">Today: <strong class="text-body" data-total="today">{{ number_format($orders['today']) }}</strong></div>
+                    <div class="small text-secondary">By delivery date · {{ $period->label() }}</div>
                 </div>
             </a>
         </div>
         <div class="col-12 col-md-6">
-            <a href="{{ route('admin.delivered.index') }}" class="card delivery-total delivery-total-cod h-100 text-decoration-none">
+            <a href="{{ route('admin.delivered.index', $days) }}" class="card delivery-total delivery-total-cod h-100 text-decoration-none">
                 <div class="card-body">
                     <div class="d-flex align-items-center gap-2 mb-2"><span class="stat-icon tone-success"><i class="bi bi-cash-stack"></i></span><span class="text-secondary small">Total Delivered COD Amount (LKR)</span></div>
                     <div class="fs-3 fw-bold text-body" data-total="delivered_cod">{{ Money::format($orders['delivered_cod']) }}</div>
-                    <div class="small text-secondary">Today: <strong class="text-body" data-total="today_cod">{{ Money::format($orders['today_cod']) }}</strong> · Delivered parcels only</div>
+                    <div class="small text-secondary">Delivered parcels only · {{ $period->label() }}</div>
                 </div>
             </a>
         </div>
-        <div class="col-12 col-sm-4"><x-stat-card label="In Shipping" :value="number_format($orders['shipping'])" icon="bi-truck" color="primary" :href="route('admin.shipping.index')" /></div>
-        <div class="col-12 col-sm-4"><x-stat-card label="Returned" :value="number_format($orders['returned'])" icon="bi-arrow-return-left" color="danger" :href="route('admin.returned.index')" /></div>
-        <div class="col-12 col-sm-4"><x-stat-card label="Rescheduled" :value="number_format($orders['rescheduled'])" icon="bi-calendar-event" color="warning" :href="route('admin.rescheduled.index')" /></div>
+        <div class="col-12 col-sm-4"><x-stat-card label="In Shipping" :value="number_format($orders['shipping'])" icon="bi-truck" color="primary" :href="route('admin.shipping.index', $days)" :hint="'Sent out in these days, still out · '.number_format($orders['shipping_now']).' out now'" /></div>
+        <div class="col-12 col-sm-4"><x-stat-card label="Returned" :value="number_format($orders['returned'])" icon="bi-arrow-return-left" color="danger" :href="route('admin.returned.index', $days)" hint="By return date" /></div>
+        <div class="col-12 col-sm-4"><x-stat-card label="Rescheduled" :value="number_format($orders['rescheduled'])" icon="bi-calendar-event" color="warning" :href="route('admin.rescheduled.index', $days)" hint="By reschedule date" /></div>
     </div>
 
     {{-- Everyday actions --}}
@@ -52,7 +56,7 @@
     <div class="row g-3 mb-3">
         <div class="col-xl-8">
             <div class="card h-100">
-                <div class="card-header d-flex align-items-center"><span class="me-auto"><i class="bi bi-activity me-2 text-success"></i>Parcels per day</span><span class="small text-secondary">{{ $ranges[$m['days']] }}</span></div>
+                <div class="card-header d-flex align-items-center"><span class="me-auto"><i class="bi bi-activity me-2 text-success"></i>Parcels per day <span class="small text-secondary fw-normal">· created vs delivered</span></span><span class="small text-secondary">{{ $period->label() }} · {{ number_format(array_sum($m['trend']['created'])) }} created · {{ number_format(array_sum($m['trend']['delivered'])) }} delivered</span></div>
                 <div class="card-body">
                     @if($empty($m['trend']['created']) && $empty($m['trend']['delivered']))
                         <div class="empty-state chart-empty"><i class="bi bi-graph-up"></i>No parcels in this period.</div>
@@ -64,7 +68,7 @@
         </div>
         <div class="col-xl-4">
             <div class="card h-100">
-                <div class="card-header"><i class="bi bi-bell me-2 text-success"></i>Needs attention</div>
+                <div class="card-header d-flex align-items-center"><span class="me-auto"><i class="bi bi-bell me-2 text-success"></i>Needs attention</span><span class="small text-secondary">Now · COD for {{ Str::lower($period->label()) }}</span></div>
                 @forelse($m['attention'] as $item)
                     <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom position-relative attention-item">
                         <span class="stat-icon tone-{{ $item['color'] }}"><i class="bi {{ $item['icon'] }}"></i></span>
@@ -94,7 +98,7 @@
         </div>
         <div class="col-xl-4">
             <div class="card h-100">
-                <div class="card-header"><i class="bi bi-pie-chart me-2 text-success"></i>Open parcels by status</div>
+                <div class="card-header d-flex align-items-center"><span class="me-auto"><i class="bi bi-pie-chart me-2 text-success"></i>Open parcels by status</span><span class="small text-secondary">Right now</span></div>
                 <div class="card-body">
                     @if(empty($m['statusMix']))
                         <div class="empty-state chart-empty"><i class="bi bi-inbox"></i>No open parcels.</div>
@@ -137,7 +141,7 @@
 
         <div class="col-xl-5">
             <div class="card mb-3">
-                <div class="card-header"><i class="bi bi-trophy me-2 text-success"></i>Top delivery men</div>
+                <div class="card-header d-flex align-items-center"><span class="me-auto"><i class="bi bi-trophy me-2 text-success"></i>Top delivery men</span><span class="small text-secondary">{{ $period->label() }}</span></div>
                 @forelse($m['topDeliveryMen'] as $i => $dm)
                     <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom">
                         <span class="avatar-circle flex-shrink-0">{{ $i + 1 }}</span>

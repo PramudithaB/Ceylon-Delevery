@@ -29,6 +29,13 @@ final class Period
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
         $preset = $data['period'] ?? (isset($data['from']) || isset($data['to']) ? 'custom' : $default);
+
+        return self::make($preset, $data['from'] ?? null, $data['to'] ?? null);
+    }
+
+    /** A period from already-validated values: a preset key, or 'custom' with Y-m-d dates (either may be open). */
+    public static function make(string $preset, ?string $from = null, ?string $to = null): self
+    {
         if ($preset !== 'custom' && $preset !== 'all') {
             [$first, $last] = self::presetDates()[$preset];
 
@@ -38,8 +45,8 @@ final class Period
         return match ($preset) {
             'all' => new self($preset, null, null),
             default => new self('custom',
-                isset($data['from']) ? LocalTime::startOfDay($data['from']) : null,
-                isset($data['to']) ? LocalTime::dayRange($data['to'])[1] : null),
+                $from ? LocalTime::startOfDay($from) : null,
+                $to ? LocalTime::dayRange($to)[1] : null),
         };
     }
 

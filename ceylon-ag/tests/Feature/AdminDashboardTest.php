@@ -131,7 +131,7 @@ class AdminDashboardTest extends TestCase
         $p = $this->parcel('2026-12-14 09:00', ParcelStatus::Delivered, '2026-12-14 11:00', '1890.50');
         $this->payment($p, '1890.50', '2026-12-14 11:00');
 
-        $res = $this->actingAs($this->admin)->get(route('admin.dashboard', ['days' => 7]))->assertOk();
+        $res = $this->actingAs($this->admin)->get(route('admin.dashboard', ['period' => 'custom', 'from' => '2026-12-08', 'to' => '2026-12-14']))->assertOk();
 
         $res->assertSee('id="dashboard-data"', false)
             ->assertSee('data-chart="parcels"', false)

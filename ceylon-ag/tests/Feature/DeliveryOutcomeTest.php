@@ -97,7 +97,7 @@ class DeliveryOutcomeTest extends TestCase
 
         // Dashboard: delivered only (1,250.50 + 749.50), returned and rescheduled counted separately.
         $this->get(route('admin.dashboard'))->assertOk()
-            ->assertViewHas('orders', ['delivered' => 2, 'delivered_cod' => '2000.00', 'today' => 2, 'today_cod' => '2000.00', 'returned' => 1, 'rescheduled' => 1, 'shipping' => 1])
+            ->assertViewHas('orders', ['delivered' => 2, 'delivered_cod' => '2000.00', 'today' => 2, 'today_cod' => '2000.00', 'returned' => 1, 'rescheduled' => 1, 'shipping' => 1, 'shipping_now' => 1])
             ->assertSee('Total Successfully Delivered Parcels')->assertSee('Rs 2,000.00')
             ->assertSee(route('admin.delivered.index'), false)->assertSee(route('admin.returned.index'), false);
     }
