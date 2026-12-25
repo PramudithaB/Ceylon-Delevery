@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\StockUnitStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\CodCollection;
 use App\Models\RiderAdjustment;
 use App\Models\RiderAssignment;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Finance\FinanceCalculator;
 use App\Services\Riders\RiderStats;
+use App\Services\Users\UserRoleService;
 use App\Support\LocalTime;
 use App\Support\Money;
 use Illuminate\Database\QueryException;
@@ -31,7 +33,7 @@ use Illuminate\View\View;
  */
 class RiderController extends Controller
 {
-    public const STATUSES = ['pending' => 'Pending approval', 'active' => 'Active', 'inactive' => 'Deactivated', 'rejected' => 'Rejected'];
+    public const STATUSES = User::ACCOUNT_STATUSES;
 
     public function __construct(private readonly AuditLogger $audit) {}
 
@@ -51,12 +53,7 @@ class RiderController extends Controller
 
         $riders = User::deliveryMen()
             ->when($filters['q'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q->where('name', 'like', "%{$s}%")->orWhere('email', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%")))
-            ->when($filters['status'] ?? null, fn ($q, $status) => match ($status) {
-                'pending' => $q->where('status', User::STATUS_PENDING),
-                'rejected' => $q->where('status', User::STATUS_REJECTED),
-                'active' => $q->where('status', User::STATUS_APPROVED)->where('is_active', true),
-                'inactive' => $q->where('status', User::STATUS_APPROVED)->where('is_active', false),
-            })
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->accountStatus($status))
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->orderBy('name')
             ->paginate(25)->withQueryString();
 
@@ -211,7 +208,7 @@ class RiderController extends Controller
         }
     }
 
-    /** Any parcel (including deleted ones), assignment or money record for this rider. */
+    /** Any parcel (including deleted ones), assignment, money or role-change record for this account. */
     public static function hasHistory(int $riderId): bool
     {
         return StockUnit::withTrashed()->where('rider_id', $riderId)->exists()
@@ -219,6 +216,8 @@ class RiderController extends Controller
             || CodCollection::where('rider_id', $riderId)->exists()
             || RiderSettlement::where('rider_id', $riderId)->exists()
             || RiderAdjustment::where('rider_id', $riderId)->exists()
+            // Was an Admin at some point: their work and the role history must keep their name.
+            || AuditLog::where('action', UserRoleService::ACTION)->where('auditable_type', (new User)->getMorphClass())->where('auditable_id', $riderId)->exists()
             || collect(['delivery_assignments', 'delivery_attempts', 'delivery_man_settlements']) // older parcel module
                 ->contains(fn ($t) => DB::table($t)->where('delivery_man_id', $riderId)->exists());
     }

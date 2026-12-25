@@ -88,7 +88,9 @@ class FinanceReports
 
     private function riders(Period $period, array $f): array
     {
-        $riders = User::deliveryMen()->where('status', User::STATUS_APPROVED)->when($f['rider'] ?? null, fn ($q, $r) => $q->whereKey($r))->orderBy('name')->get(['id', 'name', 'phone']);
+        // Approved riders, plus former riders (now Admin, or waiting for approval again) with records.
+        $riders = User::query()->where(fn ($q) => $q->where(fn ($q) => $q->deliveryMen()->where('status', User::STATUS_APPROVED))
+            ->orWhere(fn ($q) => $q->where('status', '!=', User::STATUS_REJECTED)->withRiderRecords()))->when($f['rider'] ?? null, fn ($q, $r) => $q->whereKey($r))->orderBy('name')->get(['id', 'name', 'phone']);
         $ids = $riders->pluck('id')->all();
         $delivered = $this->finance->riderDelivered($ids, $period->from, $period->to);
         $balances = $this->finance->riderBalances($ids);
@@ -131,7 +133,7 @@ class FinanceReports
     /** What each rider owed at the end of the period (or now): every record dated before then. */
     private function outstanding(Period $period, array $f): array
     {
-        $riders = User::deliveryMen()->when($f['rider'] ?? null, fn ($q, $r) => $q->whereKey($r))->orderBy('name')->get(['id', 'name', 'phone', 'is_active'])->keyBy('id');
+        $riders = User::query()->where(fn ($q) => $q->deliveryMen()->orWhere(fn ($q) => $q->withRiderRecords()))->when($f['rider'] ?? null, fn ($q, $r) => $q->whereKey($r))->orderBy('name')->get(['id', 'name', 'phone', 'is_active'])->keyBy('id');
         $balances = $this->finance->riderBalances($riders->keys()->all(), $period->to);
 
         return [

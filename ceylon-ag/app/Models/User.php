@@ -26,6 +26,9 @@ class User extends Authenticatable
 
     public const STATUS_REJECTED = 'rejected';
 
+    /** Account states shown to Admins, from status + is_active. */
+    public const ACCOUNT_STATUSES = ['pending' => 'Pending approval', 'active' => 'Active', 'inactive' => 'Deactivated', 'rejected' => 'Rejected'];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -75,6 +78,27 @@ class User extends Authenticatable
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_APPROVED)->where('is_active', true);
+    }
+
+    /** One of ACCOUNT_STATUSES. */
+    public function scopeAccountStatus(Builder $query, string $key): Builder
+    {
+        return match ($key) {
+            'pending' => $query->where('status', self::STATUS_PENDING),
+            'rejected' => $query->where('status', self::STATUS_REJECTED),
+            'active' => $query->where('status', self::STATUS_APPROVED)->where('is_active', true),
+            'inactive' => $query->where('status', self::STATUS_APPROVED)->where('is_active', false),
+        };
+    }
+
+    /**
+     * Accounts with parcels or money recorded as a rider, whatever their role is now. Reports use
+     * it so the past deliveries of a rider who became Admin are not lost. Never for choosing a rider.
+     */
+    public function scopeWithRiderRecords(Builder $query): Builder
+    {
+        return $query->where(fn ($q) => $q->whereHas('riderParcels')->orWhereHas('codCollections')
+            ->orWhereHas('riderSettlements')->orWhereHas('riderAdjustments'));
     }
 
     public function assignedParcels(): HasMany

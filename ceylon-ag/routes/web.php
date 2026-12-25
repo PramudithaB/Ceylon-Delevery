@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\Stock\StockImportController;
 use App\Http\Controllers\Admin\Stock\StockPrintController;
 use App\Http\Controllers\Admin\Stock\StockUnitController;
 use App\Http\Controllers\Admin\Stock\WarehouseController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Delivery\DashboardController as DeliveryDashboardController;
 use App\Http\Controllers\Delivery\RiderMoneyController;
 use App\Http\Controllers\Delivery\RiderParcelController;
@@ -45,6 +46,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::post('/delivery-men/{user}/approve', [DeliveryManRegistrationController::class, 'approve'])->name('delivery-men.approve');
     Route::post('/delivery-men/{user}/reject', [DeliveryManRegistrationController::class, 'reject'])->name('delivery-men.reject');
+
+    // User Management: every account, and changing a role (Admin / Delivery Man)
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role')->middleware('throttle:30,1');
 
     // Riders (Delivery Man accounts)
     Route::get('/riders', [RiderController::class, 'index'])->name('riders.index');

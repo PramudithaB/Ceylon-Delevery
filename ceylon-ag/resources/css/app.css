@@ -331,3 +331,6 @@ html, body { min-height: 100%; }
     .dash-dates .filter-actions { width: 100%; }
     .dash-dates .filter-actions .btn { flex: 1; }
 }
+
+/* User Management: role dropdown + Save */
+.role-form { min-width: 13.5rem; }

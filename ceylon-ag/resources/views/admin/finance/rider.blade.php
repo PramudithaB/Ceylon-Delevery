@@ -1,7 +1,9 @@
 @php use App\Support\Money; @endphp
 <x-admin-layout :title="$rider->name.' · Financial history'" subtitle="COD collected from customers, handed over to the office, and what is still owed">
     <x-slot:actions>
+        @if($rider->isDeliveryMan())
         <a href="{{ route('admin.riders.show', $rider) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-person-badge me-1"></i>Rider profile</a>
+        @endif
         <a href="{{ route('admin.finance.reports', ['type' => 'delivered', 'rider' => $rider->id] + $period->query()) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-graph-up me-1"></i>Report</a>
     </x-slot:actions>
     @include('admin.finance.partials.tabs')
@@ -22,10 +24,12 @@
         </div>
     </div>
 
+    @if($rider->isDeliveryMan())
     <div class="d-flex flex-wrap gap-2 mb-3">
         <a href="{{ route('admin.finance.index', ['rider' => $rider->id]) }}#rider-payment" class="btn btn-ceylon"><i class="bi bi-safe2 me-1"></i>Record money received</a>
         <a href="{{ route('admin.reconciliation.index', ['rider' => $rider->id]) }}" class="btn btn-outline-secondary"><i class="bi bi-clipboard-check me-1"></i>Reconcile today's parcels</a>
     </div>
+    @endif
 
     <h2 class="section-title mt-4">History</h2>
 
@@ -153,6 +157,7 @@
             </div>
         </div>
         <div class="col-xl-4">
+            @if($rider->isDeliveryMan())
             <form method="POST" action="{{ route('admin.finance.adjustments.store') }}" class="card mb-3" data-confirm="Record this adjustment? It changes what the rider owes and is kept in the history.">
                 @csrf
                 <input type="hidden" name="rider_id" value="{{ $rider->id }}">
@@ -164,6 +169,7 @@
                 </div>
                 <div class="card-footer bg-white text-end"><button class="btn btn-outline-secondary btn-sm">Record adjustment</button></div>
             </form>
+            @endif
             <div class="card">
                 <div class="card-header"><i class="bi bi-sliders me-1"></i>Adjustments</div>
                 <ul class="list-group list-group-flush small">

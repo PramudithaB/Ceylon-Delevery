@@ -31,6 +31,7 @@
             ['Finance Reports', 'admin.finance.reports', 'admin.finance.reports*', 'bi-graph-up'],
         ],
         'Settings' => [
+            ['Users', 'admin.users.index', 'admin.users.*', 'bi-people'],
             ['Item API', 'admin.api-clients.index', 'admin.api-*', 'bi-plug'],
             ['My Profile', 'profile.edit', 'profile.*', 'bi-person-gear'],
         ],

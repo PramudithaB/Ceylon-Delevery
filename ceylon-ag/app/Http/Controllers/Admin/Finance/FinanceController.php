@@ -89,7 +89,8 @@ class FinanceController extends Controller
     /** A rider's complete financial history; the date filter applies to each record's own date. */
     public function rider(Request $request, User $rider, FinanceCalculator $finance): View
     {
-        abort_unless($rider->isDeliveryMan(), 404);
+        // A former rider (now Admin) keeps their financial history page.
+        abort_unless($rider->isDeliveryMan() || User::whereKey($rider->id)->withRiderRecords()->exists(), 404);
         $this->authorize('viewAny', CodCollection::class);
         $period = Period::fromRequest($request, 'all');
 
