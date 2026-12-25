@@ -72,11 +72,9 @@ class DashboardController extends Controller
         $period = Period::make($data['period'] ?? (isset($data['from']) ? 'custom' : 'today'), $data['from'] ?? null, $data['to'] ?? null);
         $request->session()->put(self::SESSION_KEY, $period->query());
 
-        $pendingRegistrations = User::query()
-            ->where('role', User::ROLE_DELIVERY_MAN)
-            ->where('status', User::STATUS_PENDING)
-            ->orderByDesc('created_at')
-            ->get();
+        // New registrations without a role first, then Delivery Men waiting for approval.
+        $pendingRegistrations = User::where('status', User::STATUS_PENDING)
+            ->orderByRaw("CASE WHEN role = 'pending' THEN 0 ELSE 1 END")->orderByDesc('created_at')->limit(10)->get();
 
         $recentParcels = Parcel::with('deliveryMan:id,name')->latest('id')->limit(6)->get();
 
@@ -85,6 +83,7 @@ class DashboardController extends Controller
             'm' => $metrics->forRange($period->from, $period->to),
             'orders' => $deliveries->get($period->from, $period->to),
             'pendingRegistrations' => $pendingRegistrations,
+            'pendingCount' => User::where('status', User::STATUS_PENDING)->count(),
             'recentParcels' => $recentParcels,
         ]);
     }

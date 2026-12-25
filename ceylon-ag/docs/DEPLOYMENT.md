@@ -152,6 +152,8 @@ Let's Encrypt renews through Dokploy/Traefik. If a renewal ever fails while prox
 
 **Nothing in the container ever resets, wipes or re-creates the database.** `RUN_MIGRATIONS` is `false` by default, and even when true it only applies new migrations (`migrate --force`).
 
+**Updating a running site to the version with "Assign role":** it needs one new migration (`add_pending_role_to_users`), and public registration fails until it has run. Right after the deploy, run `php artisan migrate --force` in the container's terminal. It changes only the allowed roles; no account is altered.
+
 Choose **one** of these. Option B creates a new, empty system, so only choose it if you mean to.
 
 ### Option A: move your existing local data (keeps all parcels, riders and finance records)

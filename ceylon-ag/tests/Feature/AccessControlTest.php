@@ -74,7 +74,7 @@ class AccessControlTest extends TestCase
         }
 
         $this->post('/register', $this->registration('rider6@example.com'))->assertStatus(429);
-        $this->assertSame(5, User::where('role', User::ROLE_DELIVERY_MAN)->count());
+        $this->assertSame(5, User::where('role', User::ROLE_PENDING)->count());
     }
 
     public function test_registration_cannot_create_an_admin(): void
@@ -84,7 +84,7 @@ class AccessControlTest extends TestCase
         ]);
 
         $user = User::where('email', 'sneaky@example.com')->firstOrFail();
-        $this->assertSame(User::ROLE_DELIVERY_MAN, $user->role);
+        $this->assertSame(User::ROLE_PENDING, $user->role);
         $this->assertSame(User::STATUS_PENDING, $user->status);
         $this->assertFalse($user->is_active);
     }

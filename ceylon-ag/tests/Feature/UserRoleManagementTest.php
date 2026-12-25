@@ -149,7 +149,7 @@ class UserRoleManagementTest extends TestCase
         $this->post(route('register'), ['name' => 'Sly', 'email' => 'sly@example.test', 'phone' => '0771234567', 'password' => 'Secret123', 'password_confirmation' => 'Secret123',
             'role' => 'admin', 'status' => 'approved', 'is_active' => 1]);
         $sly = User::where('email', 'sly@example.test')->sole();
-        $this->assertSame(['delivery_man', 'pending', false], [$sly->role, $sly->status, $sly->is_active]);
+        $this->assertSame(['pending', 'pending', false], [$sly->role, $sly->status, $sly->is_active]);
 
         $rider = $this->rider();
         $this->actingAs($rider)->patch(route('profile.update'), ['name' => 'Ravi Rider', 'email' => $rider->email, 'role' => 'admin']);
@@ -233,8 +233,8 @@ class UserRoleManagementTest extends TestCase
         $this->assertSame([$rider->id], $ids(['from' => '2026-12-24', 'to' => '2026-12-24']));
         $this->assertSame([], $ids(['to' => '2026-10-31']));
 
-        $this->get(route('admin.users.index'))->assertSeeInOrder(['Name', 'Email', 'Phone', 'Current role', 'Account', 'Registered', 'Change role'])
-            ->assertSee('Kasun Perera')->assertSee('24 Dec 2026')->assertSee('data-confirm="Change Kasun Perera', false)
+        $this->get(route('admin.users.index'))->assertSeeInOrder(['ID', 'Name', 'Email', 'Phone', 'Role', 'Account', 'Registered', 'Actions'])
+            ->assertSee('Kasun Perera')->assertSee('24 Dec 2026')->assertSee("Change Kasun Perera's role", false)
             ->assertSee('You cannot change your own role')->assertSee('Approve or activate the account first')
             ->assertDontSee(route('admin.users.role', $this->admin), false);
     }

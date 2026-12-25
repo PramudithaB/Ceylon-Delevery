@@ -52,7 +52,7 @@ class RoleDashboardTest extends TestCase
         $this->actingAs($deliveryMan)->get('/admin/dashboard')->assertForbidden();
     }
 
-    public function test_public_registration_is_available_but_only_delivery_man_is_created(): void
+    public function test_public_registration_is_available_but_gives_no_role(): void
     {
         $this->get('/register')->assertOk();
 
@@ -68,7 +68,7 @@ class RoleDashboardTest extends TestCase
         $response->assertRedirect(route('login', absolute: false));
 
         $user = User::where('email', 'public@example.com')->firstOrFail();
-        $this->assertSame(User::ROLE_DELIVERY_MAN, $user->role);
+        $this->assertSame(User::ROLE_PENDING, $user->role);
     }
 
     public function test_admin_can_approve_pending_delivery_man(): void

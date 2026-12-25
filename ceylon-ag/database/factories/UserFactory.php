@@ -58,6 +58,14 @@ class UserFactory extends Factory
     }
 
     /**
+     * A new registration: no role until an Admin chooses one.
+     */
+    public function awaitingRole(): static
+    {
+        return $this->pending()->state(['role' => User::ROLE_PENDING]);
+    }
+
+    /**
      * A Delivery Man who has registered but is waiting for approval.
      */
     public function pending(): static

@@ -32,10 +32,11 @@ class DeliveryManRegistrationController extends Controller
         return back()->with('status', 'Delivery Man registration approved.');
     }
 
+    /** Refuse a registration, with or without a role. */
     public function reject(Request $request, User $user): RedirectResponse
     {
-        abort_unless($user->isDeliveryMan(), 404);
-        $this->authorize('deactivate', $user);
+        abort_unless($user->isDeliveryMan() || $user->needsRole(), 404);
+        $this->authorize('reject', $user);
 
         DB::transaction(function () use ($user): void {
             $user->forceFill([
@@ -43,9 +44,9 @@ class DeliveryManRegistrationController extends Controller
                 'is_active' => false,
             ])->save();
 
-            $this->audit->changes('delivery_man.rejected', $user);
+            $this->audit->changes($user->needsRole() ? 'user.rejected' : 'delivery_man.rejected', $user);
         });
 
-        return back()->with('status', 'Delivery Man registration rejected.');
+        return back()->with('status', 'Registration rejected.');
     }
 }

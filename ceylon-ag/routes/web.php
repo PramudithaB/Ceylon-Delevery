@@ -47,8 +47,17 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/delivery-men/{user}/approve', [DeliveryManRegistrationController::class, 'approve'])->name('delivery-men.approve');
     Route::post('/delivery-men/{user}/reject', [DeliveryManRegistrationController::class, 'reject'])->name('delivery-men.reject');
 
-    // User Management: every account, and changing a role (Admin / Delivery Man)
+    // User Management: every account, whatever its role; roles are Admin or Delivery Man
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store')->middleware('throttle:30,1');
+    Route::get('/users/{user}', [UserController::class, 'show'])->name('users.show');
+    Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+    Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    Route::post('/users/{user}/assign-role', [UserController::class, 'assignRole'])->name('users.assign-role')->middleware('throttle:30,1');
     Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role')->middleware('throttle:30,1');
 
     // Riders (Delivery Man accounts)

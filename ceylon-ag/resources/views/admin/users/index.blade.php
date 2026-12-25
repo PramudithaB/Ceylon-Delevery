@@ -2,6 +2,7 @@
 <x-admin-layout title="Users" subtitle="Everyone with an account, and whether they work as Admin or Delivery Man">
     <x-slot:actions>
         <a href="{{ route('admin.riders.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-person-badge me-1"></i>Riders</a>
+        <a href="{{ route('admin.users.create') }}" class="btn btn-ceylon btn-sm"><i class="bi bi-person-plus me-1"></i>Create new user</a>
     </x-slot:actions>
 
     <x-filter-bar :action="route('admin.users.index')" dates="range" :from="$filters['from'] ?? null" :to="$filters['to'] ?? null" date-label="Registered"
@@ -9,7 +10,8 @@
         <div class="filter-field">
             <label for="f-role" class="form-label">Role</label>
             <select id="f-role" name="role" class="form-select form-select-sm" data-autosubmit>
-                <option value="">All roles</option>
+                <option value="">All users</option>
+                <option value="{{ User::ROLE_PENDING }}" @selected(($filters['role'] ?? null) === User::ROLE_PENDING)>Pending role assignment</option>
                 @foreach($roles as $value => $label)<option value="{{ $value }}" @selected(($filters['role'] ?? null) === $value)>{{ $label }}</option>@endforeach
             </select>
         </div>
@@ -17,10 +19,42 @@
             <label for="f-status" class="form-label">Account</label>
             <select id="f-status" name="status" class="form-select form-select-sm" data-autosubmit>
                 <option value="">Any status</option>
-                @foreach(User::ACCOUNT_STATUSES as $value => $label)<option value="{{ $value }}" @selected(($filters['status'] ?? null) === $value)>{{ $label }}</option>@endforeach
+                @foreach(User::ACCOUNT_STATUSES as $value => $label)<option value="{{ $value }}" @selected(($filters['status'] ?? null) === $value)>{{ $value === 'inactive' ? 'Inactive' : $label }}</option>@endforeach
             </select>
         </div>
     </x-filter-bar>
+
+    <div class="card border-warning mb-3" id="pending-registrations">
+        <div class="card-header d-flex align-items-center">
+            <span class="me-auto"><i class="bi bi-person-plus me-1"></i>Pending user registrations</span>
+            @if($waiting->total())<span class="badge text-bg-warning">{{ number_format($waiting->total()) }}</span>@endif
+        </div>
+        @if($waiting->isEmpty())
+            <div class="empty-state py-4"><i class="bi bi-person-check"></i>No new registrations are waiting for a role.</div>
+        @else
+            <div class="table-responsive">
+                <table class="table align-middle mb-0 small">
+                    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Registered</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach($waiting as $user)
+                        <tr>
+                            <td class="fw-semibold">{{ $user->name }}</td>
+                            <td>{{ $user->email }}</td>
+                            <td class="text-nowrap">{{ $user->phone ?: '—' }}</td>
+                            <td class="text-nowrap">{{ $user->created_at?->local()->format('d M Y, h:i A') ?? '—' }}</td>
+                            <td><x-rider-status :rider="$user" /></td>
+                            <td class="text-end text-nowrap">
+                                @include('admin.users.partials.assign-role')
+                                @include('admin.users.partials.reject')
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if($waiting->hasPages())<div class="card-footer bg-white">{{ $waiting->fragment('pending-registrations')->links() }}</div>@endif
+        @endif
+    </div>
 
     <div class="row g-3 mb-3">
         <div class="col-6 col-xl-3"><x-stat-card label="All users" :value="number_format($summary['total'])" icon="bi-people" :href="route('admin.users.index')" /></div>
@@ -36,53 +70,20 @@
         @else
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 small">
-                    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Current role</th><th>Account</th><th>Registered</th><th>Change role</th><th></th></tr></thead>
+                    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Account</th><th>Registered</th><th class="text-end">Actions</th></tr></thead>
                     <tbody>
                     @foreach($users as $user)
-                        @php
-                            $self = $user->id === auth()->id();
-                            $toRider = $user->isAdmin();
-                            // The server checks all of this again (UserRoleService).
-                            $locked = match (true) {
-                                $self => 'You cannot change your own role',
-                                ! $toRider && ! $user->isApproved() => 'Approve or activate the account first',
-                                default => null,
-                            };
-                            $question = $toRider
-                                ? "Change {$user->name} from Admin to Delivery Man? They lose all Admin access now, are signed out, and must be approved before they can log in or be given parcels."
-                                : "Change {$user->name} from Delivery Man to Admin? They get full access to parcels, riders, users and Finance, are signed out, and can no longer be given parcels.";
-                        @endphp
                         <tr>
-                            <td class="fw-semibold">{{ $user->name }}@if($self) <span class="badge text-bg-light border ms-1">You</span>@endif</td>
+                            <td class="text-secondary">{{ $user->id }}</td>
+                            <td class="fw-semibold"><a href="{{ route('admin.users.show', $user) }}" class="text-decoration-none">{{ $user->name }}</a>@if($user->is(auth()->user())) <span class="badge text-bg-light border ms-1">You</span>@endif</td>
                             <td>{{ $user->email }}</td>
                             <td class="text-nowrap">{{ $user->phone ?: '—' }}</td>
-                            <td><span @class(['badge rounded-pill', 'text-bg-primary' => $toRider, 'text-bg-secondary' => ! $toRider])>{{ $roles[$user->role] ?? 'Invalid role' }}</span></td>
+                            <td>@include('admin.users.partials.role-badge')</td>
                             <td><x-rider-status :rider="$user" /></td>
                             <td class="text-nowrap">{{ $user->created_at?->local()->format('d M Y') ?? '—' }}</td>
-                            <td>
-                                @if($locked)
-                                    <span class="text-secondary"><i class="bi bi-lock me-1"></i>{{ $locked }}</span>
-                                @else
-                                    <form method="POST" action="{{ route('admin.users.role', $user) }}" class="d-flex gap-2 role-form" x-data="{ role: @js($user->role) }"
-                                          data-confirm="{{ $question }}" data-confirm-title="Change role?" data-confirm-ok="Change role" @if($toRider) data-confirm-danger @endif>
-                                        @csrf
-                                        @method('PATCH')
-                                        <select name="role" x-model="role" class="form-select form-select-sm" aria-label="Role for {{ $user->name }}">
-                                            @foreach($roles as $value => $label)<option value="{{ $value }}" @selected($user->role === $value)>{{ $label }}</option>@endforeach
-                                        </select>
-                                        <button class="btn btn-ceylon btn-sm" :disabled="role === @js($user->role)">Save</button>
-                                    </form>
-                                @endif
-                            </td>
                             <td class="text-end text-nowrap">
-                                @if($user->isDeliveryMan())
-                                    @if($user->status === User::STATUS_PENDING)
-                                        <x-confirm-action :action="route('admin.delivery-men.approve', $user)" title="Approve {{ $user->name }}?" button="Approve" color="success" icon="bi-check2" :outline="false">
-                                            {{ $user->name }} will be able to log in, see the parcels assigned to them and record deliveries.
-                                        </x-confirm-action>
-                                    @endif
-                                    <a href="{{ route('admin.riders.show', $user) }}" class="btn btn-light border btn-sm">Rider profile</a>
-                                @endif
+                                <a href="{{ route('admin.users.show', $user) }}" class="btn btn-light border btn-sm">View</a>
+                                @include('admin.users.partials.actions')
                             </td>
                         </tr>
                     @endforeach
@@ -93,28 +94,5 @@
         @endif
     </div>
 
-    <div class="card" id="role-history">
-        <div class="card-header"><i class="bi bi-clock-history me-1"></i>Role change history</div>
-        @if($history->isEmpty())
-            <div class="empty-state py-4"><i class="bi bi-clock-history"></i>No roles have been changed yet.</div>
-        @else
-            <div class="table-responsive">
-                <table class="table align-middle mb-0 small">
-                    <thead><tr><th>Date and time</th><th>User</th><th>Previous role</th><th>New role</th><th>Changed by</th></tr></thead>
-                    <tbody>
-                    @foreach($history as $h)
-                        <tr>
-                            <td class="text-nowrap">{{ $h->created_at->local()->format('d M Y, h:i A') }}</td>
-                            <td class="fw-semibold">{{ $h->auditable?->name ?? 'Deleted account' }}</td>
-                            <td>{{ $roles[$h->old_values['role'] ?? ''] ?? '—' }}</td>
-                            <td>{{ $roles[$h->new_values['role'] ?? ''] ?? '—' }}</td>
-                            <td>{{ $h->user?->name ?? 'Deleted account' }}</td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-            @if($history->hasPages())<div class="card-footer bg-white">{{ $history->fragment('role-history')->links() }}</div>@endif
-        @endif
-    </div>
+    @include('admin.users.partials.role-history')
 </x-admin-layout>

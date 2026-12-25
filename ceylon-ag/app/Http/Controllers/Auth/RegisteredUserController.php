@@ -21,13 +21,15 @@ class RegisteredUserController extends Controller
     }
 
     /**
-     * Handle an incoming registration request.
+     * Every registration waits without a role until an Admin chooses one; nothing about
+     * the role or status is ever read from the request.
      */
     public function store(RegisterRequest $request): RedirectResponse
     {
         $validated = $request->validated();
 
-        $user = User::create([
+        $user = new User([
+            // Only these fields come from the form.
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'],
@@ -36,12 +38,12 @@ class RegisteredUserController extends Controller
             'is_active' => false,
         ]);
 
-        $user->role = User::ROLE_DELIVERY_MAN;
+        $user->role = User::ROLE_PENDING;
         $user->save();
 
         event(new Registered($user));
 
-        app(AuditLogger::class)->log('delivery_man.registered', $user, new: [
+        app(AuditLogger::class)->log('user.registered', $user, new: [
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
@@ -49,7 +51,7 @@ class RegisteredUserController extends Controller
 
         return redirect()->route('login')->with(
             'status',
-            'Registration submitted successfully. Your account is pending administrator approval.'
+            'Registration submitted successfully. An administrator will review your account before you can sign in.'
         );
     }
 }

@@ -167,7 +167,8 @@ class DashboardMetrics
     private function attention(): array
     {
         $items = [
-            ['Registration requests', User::where('role', User::ROLE_DELIVERY_MAN)->where('status', User::STATUS_PENDING)->count(), 'bi-person-plus', 'warning', route('admin.dashboard').'#registrations'],
+            ['New users waiting for a role', User::awaitingRole()->count(), 'bi-person-plus', 'warning', route('admin.users.index').'#pending-registrations'],
+            ['Registration requests', User::deliveryMen()->where('status', User::STATUS_PENDING)->count(), 'bi-person-plus', 'warning', route('admin.dashboard').'#registrations'],
             ['Parcels waiting to be assigned', Parcel::whereIn('status', [ParcelStatus::AtWarehouse->value, ParcelStatus::ReturnedToWarehouse->value])->whereNull('assigned_to')->count(), 'bi-truck', 'primary', route('admin.parcels.index', ['status' => ParcelStatus::AtWarehouse->value])],
             ['Settlements to verify', DeliveryManSettlement::where('status', SettlementStatus::Submitted->value)->count(), 'bi-cash-coin', 'success', null],
             ['Uploads waiting for label printing', StockImportBatch::whereIn('status', [ImportBatchStatus::PendingPrint->value, ImportBatchStatus::Printing->value])->count(), 'bi-printer', 'secondary', route('admin.stock-imports.index')],

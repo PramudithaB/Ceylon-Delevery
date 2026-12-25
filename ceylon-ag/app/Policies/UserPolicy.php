@@ -32,7 +32,7 @@ class UserPolicy
 
     public function update(User $user, User $target): bool
     {
-        return $this->activeAdmin($user) && $target->isDeliveryMan();
+        return $this->activeAdmin($user);
     }
 
     public function approve(User $user, User $target): bool
@@ -42,7 +42,19 @@ class UserPolicy
 
     public function deactivate(User $user, User $target): bool
     {
-        return $this->activeAdmin($user) && $target->isDeliveryMan() && $target->id !== $user->id;
+        return $this->activeAdmin($user) && $target->id !== $user->id;
+    }
+
+    /** A registration: a Delivery Man, or an account that has no role yet. */
+    public function reject(User $user, User $target): bool
+    {
+        return $this->activeAdmin($user) && ($target->isDeliveryMan() || $target->needsRole()) && $target->id !== $user->id;
+    }
+
+    /** Give a new registration its first role. */
+    public function assignRole(User $user, User $target): bool
+    {
+        return $this->activeAdmin($user) && $target->id !== $user->id;
     }
 
     /** Any account except your own; UserRoleService checks the rest (approval, last Admin, open work). */
@@ -51,9 +63,9 @@ class UserPolicy
         return $this->activeAdmin($user) && $target->id !== $user->id;
     }
 
-    /** Only Delivery Man accounts, never your own; the controller also refuses any account with history. */
+    /** Never your own; any account with history, and the last active Admin, is also refused later. */
     public function delete(User $user, User $target): bool
     {
-        return $this->activeAdmin($user) && $target->isDeliveryMan() && $target->id !== $user->id;
+        return $this->activeAdmin($user) && $target->id !== $user->id;
     }
 }

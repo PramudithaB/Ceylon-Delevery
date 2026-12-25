@@ -154,8 +154,8 @@
             </div>
             <div class="card" id="registrations">
                 <div class="card-header d-flex align-items-center">
-                    <span class="me-auto"><i class="bi bi-person-plus me-2 text-success"></i>Registration requests</span>
-                    @if($pendingRegistrations->isNotEmpty())<span class="badge text-bg-warning">{{ $pendingRegistrations->count() }}</span>@endif
+                    <span class="me-auto"><i class="bi bi-person-plus me-2 text-success"></i>Pending user registrations</span>
+                    @if($pendingRegistrations->isNotEmpty())<span class="badge text-bg-warning">{{ $pendingCount }}</span>@endif
                 </div>
                 @forelse($pendingRegistrations as $registration)
                     <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom">
@@ -163,20 +163,27 @@
                         <div class="min-w-0 flex-grow-1">
                             <div class="fw-medium text-truncate">{{ $registration->name }}</div>
                             <div class="small text-secondary text-truncate">{{ $registration->phone }} · {{ $registration->email }}</div>
-                            <div class="small text-secondary">{{ $registration->created_at->diffForHumans() }}</div>
+                            <div class="small text-secondary"><x-rider-status :rider="$registration" class="me-1" />{{ $registration->created_at->diffForHumans() }}</div>
                         </div>
+                        @if($registration->needsRole())
+                            @include('admin.users.partials.assign-role', ['user' => $registration])
+                        @else
                         <form method="POST" action="{{ route('admin.delivery-men.approve', $registration) }}">
                             @csrf
                             <button type="submit" class="btn btn-sm btn-success" title="Approve"><i class="bi bi-check-lg"></i><span class="d-none d-sm-inline ms-1">Approve</span></button>
                         </form>
+                        @endif
                         <form method="POST" action="{{ route('admin.delivery-men.reject', $registration) }}" data-confirm="Reject {{ $registration->name }}?" data-confirm-danger>
                             @csrf
                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Reject"><i class="bi bi-x-lg"></i></button>
                         </form>
                     </div>
                 @empty
-                    <div class="empty-state"><i class="bi bi-person-check"></i>No pending registration requests.</div>
+                    <div class="empty-state"><i class="bi bi-person-check"></i>No pending registrations.</div>
                 @endforelse
+                @if($pendingCount > $pendingRegistrations->count())
+                    <a href="{{ route('admin.users.index') }}" class="d-block text-center small py-2">See all {{ $pendingCount }}</a>
+                @endif
             </div>
         </div>
     </div>

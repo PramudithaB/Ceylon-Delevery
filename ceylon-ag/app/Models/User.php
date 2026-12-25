@@ -20,6 +20,9 @@ class User extends Authenticatable
 
     public const ROLE_DELIVERY_MAN = 'delivery_man';
 
+    /** Registered, but no Admin has chosen a role yet: no access to anything. */
+    public const ROLE_PENDING = 'pending';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_APPROVED = 'approved';
@@ -80,11 +83,17 @@ class User extends Authenticatable
         return $query->where('status', self::STATUS_APPROVED)->where('is_active', true);
     }
 
-    /** One of ACCOUNT_STATUSES. */
+    /** New registrations waiting for an Admin to choose Admin or Delivery Man. */
+    public function scopeAwaitingRole(Builder $query): Builder
+    {
+        return $query->where('role', self::ROLE_PENDING)->where('status', self::STATUS_PENDING);
+    }
+
+    /** One of ACCOUNT_STATUSES. "Pending approval" is after a role was chosen (see awaitingRole). */
     public function scopeAccountStatus(Builder $query, string $key): Builder
     {
         return match ($key) {
-            'pending' => $query->where('status', self::STATUS_PENDING),
+            'pending' => $query->where('status', self::STATUS_PENDING)->where('role', '!=', self::ROLE_PENDING),
             'rejected' => $query->where('status', self::STATUS_REJECTED),
             'active' => $query->where('status', self::STATUS_APPROVED)->where('is_active', true),
             'inactive' => $query->where('status', self::STATUS_APPROVED)->where('is_active', false),
@@ -167,6 +176,13 @@ class User extends Authenticatable
         return $this->role === self::ROLE_DELIVERY_MAN;
     }
 
+    /** Has no role yet (a new or rejected registration). */
+    public function needsRole(): bool
+    {
+        return $this->role === self::ROLE_PENDING;
+    }
+
+    /** A role that gives access: Admin or Delivery Man, never pending. */
     public function hasValidRole(): bool
     {
         return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_DELIVERY_MAN], true);

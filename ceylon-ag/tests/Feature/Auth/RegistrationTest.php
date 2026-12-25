@@ -13,10 +13,10 @@ class RegistrationTest extends TestCase
 
     public function test_registration_screen_is_public(): void
     {
-        $this->get('/register')->assertOk()->assertSee('Delivery Man Registration');
+        $this->get('/register')->assertOk()->assertSee('Create an Account')->assertDontSee('name="role"', false);
     }
 
-    public function test_registration_creates_pending_inactive_delivery_man(): void
+    public function test_registration_creates_a_pending_account_without_a_role(): void
     {
         $response = $this->post('/register', [
             'name' => 'Test Delivery',
@@ -30,7 +30,7 @@ class RegistrationTest extends TestCase
 
         $user = User::where('email', 'delivery@example.com')->firstOrFail();
 
-        $this->assertSame(User::ROLE_DELIVERY_MAN, $user->role);
+        $this->assertSame(User::ROLE_PENDING, $user->role);
         $this->assertSame(User::STATUS_PENDING, $user->status);
         $this->assertFalse($user->is_active);
         $this->assertTrue(Hash::check('StrongPass123', $user->password));

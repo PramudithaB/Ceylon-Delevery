@@ -2,6 +2,7 @@
 @props(['rider'])
 @php
     [$label, $color] = match (true) {
+        $rider->role === \App\Models\User::ROLE_PENDING && $rider->status === \App\Models\User::STATUS_PENDING => ['Pending role assignment', 'warning'],
         $rider->status === \App\Models\User::STATUS_PENDING => ['Pending approval', 'warning'],
         $rider->status === \App\Models\User::STATUS_REJECTED => ['Rejected', 'danger'],
         (bool) $rider->is_active => ['Active', 'success'],

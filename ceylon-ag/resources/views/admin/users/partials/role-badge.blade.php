@@ -1,0 +1,1 @@
+<span @class(['badge rounded-pill', 'text-bg-primary' => $user->isAdmin(), 'text-bg-secondary' => $user->isDeliveryMan(), 'text-bg-light border' => $user->needsRole()])>{{ $user->needsRole() ? 'No role yet' : (\App\Services\Users\UserRoleService::ROLES[$user->role] ?? 'Invalid role') }}</span>

@@ -17,13 +17,17 @@ use App\Services\AuditLogger;
 use App\Services\Finance\FinanceCalculator;
 use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The only place an existing account's role changes (Admin ↔ Delivery Man).
+ * The only place an account gets or changes its role.
  *
+ *   New registration       has no role ('pending'). An Admin assigns one: Admin is approved and active
+ *                          at once (choosing it is the approval); Delivery Man still waits for the
+ *                          existing Approve step before logging in or being given parcels.
  *   Delivery Man → Admin   only an approved, active account with nothing outstanding as a rider,
  *                          so no parcel or cash is left with someone Finance can't select any more.
  *   Admin → Delivery Man   the account goes back to "Pending approval": it can't log in or be given
@@ -34,7 +38,12 @@ use Illuminate\Validation\ValidationException;
  */
 class UserRoleService
 {
+    use LocksAccounts;
+
     public const ACTION = 'user.role_changed';
+
+    /** The first role of a new registration. Separate, so it doesn't count as "was an Admin once". */
+    public const ASSIGNED = 'user.role_assigned';
 
     public const ROLES = [User::ROLE_ADMIN => 'Admin', User::ROLE_DELIVERY_MAN => 'Delivery Man'];
 
@@ -43,49 +52,79 @@ class UserRoleService
     /** @throws ValidationException|AuthorizationException */
     public function change(User $target, string $role, User $by): User
     {
-        if (! array_key_exists($role, self::ROLES)) {
-            throw ValidationException::withMessages(['role' => 'Choose Admin or Delivery Man.']);
-        }
-
-        return DB::transaction(function () use ($target, $role, $by) {
-            // Lock every Admin and the account first, in one order: two Admins demoting each other
-            // at the same moment, or a parcel being assigned meanwhile, wait for each other here.
-            $locked = User::where('role', User::ROLE_ADMIN)->orWhereIn('id', [$target->id, $by->id])
-                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $user = $locked[$target->id] ?? throw ValidationException::withMessages(['role' => 'This account no longer exists.']);
-            $actor = $locked[$by->id] ?? null;
-
-            if (! $actor?->isAdmin() || ! $actor->isApproved()) {
-                throw new AuthorizationException('Only an active Admin can change roles.');
-            }
-            if ($user->id === $actor->id) {
-                throw new AuthorizationException('You cannot change your own role.');
+        return $this->locked($target, $role, $by, function (User $user, User $actor, Collection $locked) use ($role) {
+            if ($user->needsRole()) {
+                throw ValidationException::withMessages(['role' => "{$user->name} has no role yet. Use Assign role."]);
             }
             if ($user->role === $role) {
                 throw ValidationException::withMessages(['role' => "{$user->name} is already ".self::ROLES[$role].'.']);
             }
 
-            $old = $user->only(['role', 'status', 'is_active']);
             if ($role === User::ROLE_ADMIN) {
                 $this->assertCanBecomeAdmin($user);
                 $user->forceFill(['role' => $role]);
             } else {
-                $others = $locked->filter(fn (User $u) => $u->id !== $user->id && $u->isAdmin() && $u->isApproved());
-                if ($others->isEmpty()) {
-                    throw ValidationException::withMessages(['role' => 'The last active Admin cannot be changed to Delivery Man.']);
-                }
-                $user->forceFill([
-                    'role' => $role, 'status' => User::STATUS_PENDING, 'is_active' => false,
-                    'approved_at' => null, 'approved_by' => null,
-                ]);
+                $this->assertAnotherAdmin($user, $locked, 'The last active Admin cannot be changed to Delivery Man.');
+                $user->forceFill($this->awaitingApproval());
             }
+
+            return self::ACTION;
+        });
+    }
+
+    /**
+     * Give a registration its first role. Refused once it has one, so two Admins answering the
+     * same registration can't overwrite each other.
+     *
+     * @throws ValidationException|AuthorizationException
+     */
+    public function assign(User $target, string $role, User $by): User
+    {
+        return $this->locked($target, $role, $by, function (User $user, User $actor) use ($role) {
+            if (! $user->needsRole()) {
+                throw ValidationException::withMessages(['role' => "{$user->name} already has a role: ".(self::ROLES[$user->role] ?? $user->role).'.']);
+            }
+
+            $user->forceFill($role === User::ROLE_ADMIN
+                ? ['role' => $role, 'status' => User::STATUS_APPROVED, 'is_active' => true, 'approved_at' => now(), 'approved_by' => $actor->id]
+                : $this->awaitingApproval());
+
+            return self::ASSIGNED;
+        });
+    }
+
+    /** A Delivery Man the existing Approve step must still let in. */
+    private function awaitingApproval(): array
+    {
+        return [
+            'role' => User::ROLE_DELIVERY_MAN, 'status' => User::STATUS_PENDING, 'is_active' => false,
+            'approved_at' => null, 'approved_by' => null,
+        ];
+    }
+
+    /**
+     * The checks, locks and history shared by both. $apply sets the new values and returns the audit action.
+     *
+     * @param  callable(User, User, Collection): string  $apply
+     */
+    private function locked(User $target, string $role, User $by, callable $apply): User
+    {
+        if (! array_key_exists($role, self::ROLES)) {
+            throw ValidationException::withMessages(['role' => 'Choose Admin or Delivery Man.']);
+        }
+
+        return DB::transaction(function () use ($target, $by, $apply) {
+            [$user, $actor, $locked] = $this->lockAccounts($target, $by, 'You cannot change your own role.');
+
+            $old = $user->only(['role', 'status', 'is_active']);
+            $action = $apply($user, $actor, $locked);
 
             // Signed out everywhere, "remember me" included: the next login opens the right dashboard.
             $user->setRememberToken(Str::random(60));
             $user->save();
             DB::table('sessions')->where('user_id', $user->id)->delete();
 
-            $this->audit->log(self::ACTION, $user, $old, $user->only(['role', 'status', 'is_active']), $actor);
+            $this->audit->log($action, $user, $old, $user->only(['role', 'status', 'is_active', 'name']), $actor);
 
             return $user;
         });

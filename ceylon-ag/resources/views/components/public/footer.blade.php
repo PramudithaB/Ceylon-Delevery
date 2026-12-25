@@ -20,7 +20,7 @@
                 <ul class="list-unstyled footer-links">
                     <li><a href="{{ $home }}#track">Track your parcel</a></li>
                     <li><a href="{{ route('login') }}">Staff login</a></li>
-                    @if(Route::has('register'))<li><a href="{{ route('register') }}">Delivery Man registration</a></li>@endif
+                    @if(Route::has('register'))<li><a href="{{ route('register') }}">Register</a></li>@endif
                 </ul>
             </div>
             <div class="col-lg-3">

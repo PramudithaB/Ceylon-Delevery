@@ -1,6 +1,6 @@
 <x-guest-layout>
-    <h1 class="h4 fw-bold text-ceylon mb-2">Delivery Man Registration</h1>
-    <p class="text-secondary mb-4">Submit your details for administrator approval.</p>
+    <h1 class="h4 fw-bold text-ceylon mb-2">Create an Account</h1>
+    <p class="text-secondary mb-4">Submit your details. An administrator will review them and set up your access.</p>
 
     <form method="POST" action="{{ route('register') }}">
         @csrf
